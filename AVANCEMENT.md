@@ -38,3 +38,4 @@ Mettez à jour ce tableau à chaque fin de séance (et dès qu'une story change 
 | S5 | US-35 | Dossier go/no-go | À faire | … | |
 
 Stories d'extension (facultatives) : US-05, US-08, US-20, US-26, US-33. Ajoutez une ligne si vous les traitez.
+| S5 | US-33 | Planifier la chaîne quotidienne | Fait | `pipelines/S5_certificat_publication.py` (US-33) | portes B, S, G ouvertes ; une porte fermée bloque la suite |

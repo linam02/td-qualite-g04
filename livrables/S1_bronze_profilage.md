@@ -1,3 +1,4 @@
+
 # S1 · Stack Docker, profilage, construction de bronze
 
 Groupe : `04`  ·  Date : [À COMPLÉTER]  ·  Rédacteur : [À COMPLÉTER]  ·  Étiquette : `seance-1`
@@ -7,22 +8,31 @@ Rappel : un constat = un chiffre mesuré (règle, couche) + la preuve qui le rep
 ## 1. Inventaire des sources (US-01)
 
 | Source | Table | Lignes | Clé primaire | Observation chiffrée |
-|---|---|---|---|---|
-| crm | client | … | … | … |
-| crm | contrat | … | … | … |
-| crm | sinistre | … | … | … |
-| crm | type_contrat | … | … | … |
-| cif | clients | … | … | … |
-| cif | compte | … | … | … |
-| cif | pays | … | … | … |
+|---|---|---:|---|---|
+| crm | client | 100000 | client_id | 19365 emails vides (19,37 %) |
+| crm | contrat | 100000 | contrat_id | 400 contrats avec date_fin antérieure à date_debut |
+| crm | sinistre | 100000 | sinistre_id | 0 déclaration antérieure à la survenance |
+| crm | type_contrat | 12 | code_type | 0 libellé vide |
+| cif | clients | 40000 | column0 | 18872 emails vides (47,18 %) |
+| cif | compte | 45000 | column0 | 0 valeur vide dans column1 |
+| cif | pays | 250 | code_pays | 0 nom_pays vide |
 
-Preuve (notebook, requête) : [À COMPLÉTER]
+**Total : 385262 lignes dans 7 tables sources.**
+
+Les sept tables possèdent une clé primaire déclarée dans MariaDB.
+
+**Preuves :**
+- `reports/S1_profilage_sources.sql`
+- `reports/S1_profilage_crm_client.sql`
+- `reports/S1_dictionnaire_cif.sql`
 
 ## 2. Bronze et porte B (US-02, US-03)
 
-Méthode d'ingestion en trois lignes (lecture, conversion, métadonnées, relance du lot) : [À COMPLÉTER]
+### Méthode d'ingestion
 
-Réconciliation RQ-021 (comptage) et RQ-022 (somme de contrôle), pour le lot mesuré :
+1. Lecture des sept tables sources CRM et CIF par lots de 1000 lignes.
+2. Conservation des données sources sous forme textuelle dans Bronze, avec quatre métadonnées : `_batch_id`, `_source_system`, `_ingested_at` et `_row_hash`.
+3. Contrôle du lot d'ingestion afin de permettre une relance sans duplication des données.
 
 | Table bronze | Lignes source | Lignes bronze | Écart de comptage | Écart de somme de contrôle |
 |---|---|---|---|---|
@@ -36,7 +46,31 @@ Réconciliation RQ-021 (comptage) et RQ-022 (somme de contrôle), pour le lot me
 
 La porte B passe : 0 écart sur les 7 tables (RQ-021) et toutes les lignes portent leurs 4 métadonnées (RQ-022). Les mesures sont enregistrées dans `dq.dq_history`, couche BRONZE.
 
-Épreuves de la porte (à documenter, avec la preuve de chacune) :
+**Preuve :** `pipelines/ingest_bronze.py`
+
+### Réconciliation des données : RQ-021 et contrôle d'intégrité
+
+| Table bronze | Lignes source | Lignes bronze | Écart de comptage | Écart de contrôle des empreintes |
+|---|---:|---:|---:|---:|
+| crm_client | 100000 | 100000 | 0 | 0 |
+| crm_contrat | 100000 | 100000 | 0 | 0 |
+| crm_sinistre | 100000 | 100000 | 0 | 0 |
+| crm_type_contrat | 12 | 12 | 0 | 0 |
+| cif_clients | 40000 | 40000 | 0 | 0 |
+| cif_compte | 45000 | 45000 | 0 | 0 |
+| cif_pays | 250 | 250 | 0 | 0 |
+
+**Résultat : 7 tables conformes sur 7. Porte B : GO.**
+
+La réconciliation ne révèle aucun écart de comptage ni d'empreinte entre les données sources et les données Bronze pour le lot contrôlé.
+
+Les résultats des contrôles sont enregistrés dans `dq.dq_history`, avec notamment les mesures RQ-021 et RQ-022.
+
+**Preuves :**
+- `pipelines/check_gate_b.py`
+- `reports/S1_gate_b.sql`
+
+### Épreuves de la porte B
 
 | Épreuve | Résultat obtenu | Preuve |
 |---|---|---|
@@ -46,9 +80,11 @@ La porte B passe : 0 écart sur les 7 tables (RQ-021) et toutes les lignes porte
 
 ## 3. Profil de crm.client (US-06, US-07)
 
-Au moins cinq constats chiffrés.
+Le profilage porte sur les 100000 lignes de la table `crm.client`.
 
-| N° | Colonne | Indicateur (nulls, vides, distincts, motif…) | Valeur mesurée | Ce que cela change pour la qualité |
+### Constats chiffrés
+
+| N° | Colonne | Indicateur | Valeur mesurée | Ce que cela change pour la qualité |
 |---|---|---|---|---|
 | 1 | client_id | distincts, nuls | 100 000 distincts, 0 nul | La clé est fiable : on peut s'appuyer dessus pour relier les tables. |
 | 2 | type_personne | valeurs hors domaine (prospect, souscripteur, assure) | 200 lignes : client 60, Souscripteur 50, assuré 40, SOUSCRIPTEUR 30, prosp. 20 | Des fautes de casse, d'accent ou d'abréviation, à normaliser en silver ; « client » ne correspond à aucun rôle et doit être arbitré. |
@@ -56,42 +92,90 @@ Au moins cinq constats chiffrés.
 | 4 | telephone | nuls, vides, blancs | 5 999 nuls + 2 000 vides + 2 000 blancs = 9 999 (10 %) | Trois formes d'absence : un simple test IS NULL n'en verrait que 5 999. |
 | 5 | date_naissance | âge au 01/10/2026 | 10 479 mineurs, dont 10 301 assurés mais 162 souscripteurs | Un enfant peut être assuré, mais pas signer un contrat : ces 162 souscripteurs sont des anomalies à vérifier en S2 (RQ-002). |
 
-Motifs (conformes / non conformes) :
+### Contrôle des motifs
 
-| Attribut | Motif testé | Lignes conformes | Lignes non conformes | Exemple de valeur non conforme |
-|---|---|---|---|---|
-| Code postal | … | … | … | … |
-| Téléphone | … | … | … | … |
-| Pays | … | … | … | … |
+| Attribut | Motif testé | Lignes conformes | Lignes non conformes | Exemple hors motif |
+|---|---|---:|---:|---|
+| Code postal | `^[0-9]{5}$` | 97683 | 2317 | `SW1A 1AA` |
+| Téléphone | `^0[0-9]{9}$` | 66470 | 23531 | `04.89.95.86.69` |
+| Pays | Référentiel de codes pays à normaliser | À mesurer après validation du référentiel | À mesurer après validation du référentiel | `Frnace` |
 
 Preuve (notebook, requête) : `notebooks/S1_bronze_profilage.ipynb`, cellules US-06 et US-07 ; rapport `reports/ydata_profiling_client.html`
 
 ## 4. Dictionnaire du CIF (US-04)
 
-| Colonne d'origine | Nom proposé | Type | Justification chiffrée (comment l'avez-vous déduit ?) |
+La table `cif.clients` contient 40000 lignes et dix colonnes anonymes, nommées de `column0` à `column9`.
+
+Le profilage permet de proposer le dictionnaire suivant.
+
+| Colonne d'origine | Nom proposé | Type | Justification chiffrée |
 |---|---|---|---|
-| … | … | … | … |
-| … | … | … | … |
-| … | … | … | … |
-| … | … | … | … |
-| … | … | … | … |
-| … | … | … | … |
-| … | … | … | … |
-| … | … | … | … |
-| … | … | … | … |
-| … | … | … | … |
+| column0 | id_client | VARCHAR(20) | 40000 identifiants uniques, 0 valeur vide |
+| column1 | nom | VARCHAR(100) | 0 valeur vide |
+| column2 | prenom | VARCHAR(100) | 645 valeurs vides |
+| column3 | date_naissance | DATE | 645 valeurs vides, 0 format invalide parmi les valeurs renseignées |
+| column4 | adresse | VARCHAR(255) | 0 valeur vide |
+| column5 | code_postal | VARCHAR(10) | 341 valeurs hors motif français |
+| column6 | ville | VARCHAR(100) | 0 valeur vide |
+| column7 | code_pays | VARCHAR(2) | 9 pays distincts, tous présents dans `cif.pays` |
+| column8 | telephone | VARCHAR(20) | 6324 valeurs vides (15,81 %) |
+| column9 | email | VARCHAR(255) | 18872 valeurs vides (47,18 %) |
+
+### Décisions de typage
+
+- `date_naissance` : convertir les dates du format `JJ/MM/AAAA` vers le type DATE dans Silver.
+- `code_postal` : conserver le type VARCHAR pour préserver les zéros initiaux et les formats internationaux.
+- `telephone` : conserver le type VARCHAR pour préserver les préfixes et les séparateurs.
+- `code_pays` : contrôler les valeurs à partir du référentiel `cif.pays`.
+
+Les noms et les types proposés constituent un dictionnaire de travail qui devra être validé avant les transformations Silver.
+
+**Preuve :** `reports/S1_dictionnaire_cif.sql`
+
 
 ## 5. Trois définitions du « client actif » (US-09)
 
-| Direction | Définition utilisée | Nombre de clients | Écart avec la définition de la fiche CD-001 |
-|---|---|---|---|
-| Commerciale | … | … | … |
-| Sinistres | … | … | … |
-| Risques | … | … | … |
+Date de référence : 01/10/2026.
 
-Conséquence pour la gouvernance, en trois phrases : [À COMPLÉTER]
+Population étudiée : souscripteurs distincts (`souscripteur_id`).
 
-## 6. Critères de fin (cochez, avec la preuve si elle n'est pas dans une section ci-dessus)
+### Définition officielle CD-001
+
+Selon la règle RQ-018, un client actif doit avoir un contrat en cours ET une cotisation à jour sur les trois derniers mois, à la date de référence du lot.
+
+Le calcul réalisé à partir de `crm.contrat` donne **38049 clients actifs selon CD-001**.
+
+### Comparaison des définitions métier
+
+| Direction | Définition utilisée | Nombre de clients | Écart numérique avec CD-001 |
+|---|---|---:|---:|
+| Commerciale | Au moins un contrat en vigueur | 44116 | +6067 |
+| Sinistres | Au moins un sinistre déclaré durant les 12 derniers mois | 30617 | -7432 |
+| Risques | Contrat en vigueur ET sinistre déclaré durant les 12 derniers mois | 29976 | -8073 |
+| Référence CD-001 | Contrat en vigueur ET cotisation à jour sur 3 mois | 38049 | 0 |
+
+Les écarts numériques sont calculés par rapport aux 38049 clients actifs selon CD-001. Ils comparent les volumes obtenus, sans représenter nécessairement le nombre de clients individuels classés différemment.
+
+### Conséquence pour la gouvernance
+
+Les trois directions utilisent des critères différents pour définir un client actif.
+
+Les résultats varient de 29976 à 44116 clients, soit un écart maximal de 14140 clients.
+
+La définition officielle CD-001 doit être appliquée de manière identique par les trois directions afin de garantir la cohérence des indicateurs publiés dans le CRM cible.
+
+**Preuves :**
+- `reports/S1_client_actif.sql`
+- `initdb/02_dq_regles.sql` (RQ-018 / CD-001)
+
+
+## 6. Critères de fin
+
+- [x] Les sept tables Bronze existent et les quatre métadonnées d'ingestion sont prévues pour chaque ligne.
+  Preuve : `pipelines/ingest_bronze.py`, `pipelines/check_gate_b.py`.
+
+- [x] La porte B ne montre aucun écart de comptage ni de contrôle des empreintes.
+  Preuve : `reports/S1_gate_b.sql`, `pipelines/check_gate_b.py`.
 
 - [ ] Les sept tables bronze existent et chaque ligne porte ses quatre métadonnées.
 - [x] La porte B ne montre aucun écart de comptage ni de somme de contrôle.
@@ -101,8 +185,19 @@ Conséquence pour la gouvernance, en trois phrases : [À COMPLÉTER]
 
 ## 7. Difficultés, écarts avec l'attendu, reprise
 
-Difficultés rencontrées et temps perdu : [À COMPLÉTER]
+### Difficultés rencontrées
 
-Point de reprise utilisé (oui / non, lequel) : [À COMPLÉTER]
+- Configuration et utilisation de Docker, MariaDB et PowerShell.
+- Identification des dix colonnes anonymes de la table `cif.clients`.
+- Analyse des différences de formats dans les numéros de téléphone, les codes postaux et les pays.
+- Vérification de l'intégrité des données entre les sources et Bronze.
 
-Ce que nous ferions autrement : [À COMPLÉTER]
+### Point de reprise utilisé
+
+Les scripts Python et SQL enregistrés dans le dépôt permettent de reprendre les opérations et les contrôles sans recommencer les analyses manuellement.
+
+### Ce que nous ferions autrement
+
+Nous automatiserions davantage les contrôles de qualité et documenterions les règles de normalisation dès le début du projet.
+
+Nous conserverions également les résultats des tests de relance et des tests négatifs dans des fichiers de preuve dédiés afin de faciliter la validation des portes de qualité.

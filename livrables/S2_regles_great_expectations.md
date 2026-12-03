@@ -4,6 +4,10 @@ Groupe : `04`  ·  Date : [À COMPLÉTER]  ·  Rédacteur : [À COMPLÉTER]  · 
 
 Un constat = un chiffre mesuré (règle, couche) + la preuve qui le reproduit + ce que cela change. Voir `README.md`.
 
+**Preuves** : `pipelines/S2_regles_great_expectations.py` (script de référence, relançable de bout en bout), `notebooks/S2_Fatine.ipynb` (US-10), `notebooks/S2_regles_great_expectations.ipynb` (US-11, branche de Lyse), journal des décisions (`livrables/JOURNAL_DECISIONS.md`, décisions 2 à 5). Lot `L-2026-10-01`, couche BRONZE.
+
+Contributions : section 1 et pièges : Fatine Mourid ; échantillon des lignes en échec (section 2) : Lyse Ndifo ; classement RQ-009, familles RQ-010, sévérités et décisions, sections 3 et 4 (exécution du script S2, lecture de l'âge et de la mesure de référence) : Amadou Macka Diallo (Data Steward) ; tests Great Expectations et historique de la qualité sur bronze (branche `lequy`) : Quỳnh Lê. Rôles S2 : voir `livrables/00_equipe.md`.
+
 ## 1. Règles en tests (US-10)
 
 Une ligne par règle. L'expectation porte son `rule_id` ; la base et la table visées sont des paramètres.
@@ -57,37 +61,41 @@ Trois familles sont corrigeables en silver (RQ-003, 005, 009) ; deux demandent u
 
 ## 3. Âge à la date de début du contrat (US-13, RQ-002)
 
+92 996 contrats ont un souscripteur dont la date de naissance est connue (les autres : souscripteur orphelin ou personne morale, âge non testable).
+
 | Date de référence | Définition de l'âge | Lignes en échec | Preuve |
 |---|---|---|---|
-| Date de début du contrat | … | … | … |
-| Date du jour | … | … | … |
+| Date de début du contrat | années révolues entre la naissance du souscripteur et `date_debut` (même calcul que `TIMESTAMPDIFF(YEAR, …)`), échec si < 18 | 301 | `pipelines/S2_regles_great_expectations.py`, cellule US-13, colonne `age_debut` |
+| Date du jour | années révolues à la date de référence du lot (01/10/2026, utilisée à la place de la date du jour pour un résultat stable), échec si < 18 | 157 | même cellule, colonne `age_reference` |
 
-Un cas où « à la date du jour » donne un autre résultat, et pourquoi : [À COMPLÉTER]
+Un cas où « à la date du jour » donne un autre résultat, et pourquoi : le contrat CT0000387, souscrit le 01/09/2014 par A-22244, né le 28/09/1996, avait 17 ans à la signature : il est en échec à la date de début, mais a 30 ans au 01/10/2026 et passerait le test « à la date du jour ». Au total, 144 contrats changent de verdict : tous sont des contrats signés par un mineur qui est devenu majeur depuis. Mesurer l'âge à la date du jour masquerait donc 144 des 301 souscriptions invalides (48 %).
 
 ## 4. Mesure de référence sur bronze (US-15)
 
-Écrite dans `dq.dq_history`, couche BRONZE, lot : [À COMPLÉTER]
+Écrite dans `dq.dq_history`, couche BRONZE, lot : `L-2026-10-01` (11 mesures Great Expectations + 14 mesures de la porte B issues de S1). Synthèse lue dans la vue `dq.dq_kpi_dimension`.
 
 | Dimension | Règles | Taux moyen | Règle la plus faible | Constat |
 |---|---|---|---|---|
-| Unicité | … | … | … | … |
-| Complétude | … | … | … | … |
-| Validité | … | … | … | … |
-| Cohérence | … | … | … | … |
+| Unicité | RQ-020 (4 tables) | 100,00 % | aucune | 0 clé nulle ou en double sur 340 000 lignes |
+| Complétude | RQ-003 | 88,00 % | RQ-003 (87,998 %) | dimension la plus faible : 5 989 souscripteurs sans téléphone, 10 points sous le seuil de 98 % |
+| Validité | RQ-005 (format) 98,47 % ; RQ-009, RQ-010 (domaine) 99,60 % ; RQ-002 (métier) 99,70 % | 98,47 à 99,70 % | RQ-005 (98,474 %), mais au-dessus de son seuil ; parmi les bloquantes : RQ-010 (99,400 %) | 200 types de personne, 600 durées et 301 souscripteurs mineurs empêchent la conformité des règles bloquantes |
+| Cohérence | RQ-001 | 99,20 % | RQ-001 (99,200 %) | 800 contrats aux dates incohérentes |
 
-Phrase de synthèse (« Voici la qualité de ce qui nous est livré : … ») : [À COMPLÉTER]
+Intégrité référentielle (RQ-007) : 96,95 %, 3 050 pays hors référentiel. Traçabilité et réconciliation (RQ-021, RQ-022) : 100 %.
+
+Phrase de synthèse : Voici la qualité de ce qui nous est livré : sur bronze (lot L-2026-10-01), la copie est fidèle (porte B à 100 %) et les clés sont saines (RQ-020 à 100 %), mais 5 des 6 règles bloquantes mesurées sont sous leur seuil de 100 % (RQ-001, 002, 007, 009, 010, soit 4 951 lignes en échec) et la complétude du téléphone des souscripteurs n'est qu'à 88,0 % : en l'état, ces données ne peuvent pas être certifiées, et silver devra corriger ou mettre en quarantaine ces lignes.
 
 ## 5. Critères de fin
 
-- [ ] Chaque expectation porte l'identifiant de sa règle.
-- [ ] La même suite se relance sur une autre base ou table sans modification de code.
-- [ ] La mesure de référence est dans `dq.dq_history` avec le lot, la couche, les lignes testées et les échecs.
-- [ ] Les règles sont exécutables d'un seul geste (script ou notebook relançable de bout en bout).
+- [x] Chaque expectation porte l'identifiant de sa règle. (`meta={"rule_id": …}` sur chaque expectation, section 1)
+- [x] La même suite se relance sur une autre base ou table sans modification de code. (démontré en S4, US-23 : `pipelines/S2_regles_great_expectations.py` relancé tel quel avec `COUCHE=SILVER`, code retour 0 ; voir `livrables/S4_silver_gold.md`, section 2)
+- [x] La mesure de référence est dans `dq.dq_history` avec le lot, la couche, les lignes testées et les échecs. (section 4)
+- [x] Les règles sont exécutables d'un seul geste (script ou notebook relançable de bout en bout). (`pipelines/S2_regles_great_expectations.py` ; la relance remplace les mesures du lot, sans doublon)
 
 ## 6. Difficultés, écarts avec l'attendu, reprise
 
-Difficultés rencontrées et temps perdu : [À COMPLÉTER]
+Difficultés rencontrées et temps perdu : fusion des branches de S1 dans `main`, conflit sur `AVANCEMENT.md` et sur le livrable S1, environ 30 min en début de séance ; quatre membres ont traité la séance en parallèle sur leurs branches, ce qui a demandé de fusionner trois versions du livrable (environ 30 min).
 
-Point de reprise utilisé (oui / non, lequel) : [À COMPLÉTER]
+Point de reprise utilisé (oui / non, lequel) : non.
 
-Ce que nous ferions autrement : [À COMPLÉTER]
+Ce que nous ferions autrement : répartir les stories entre les membres dès le début de la séance (une personne par story, un seul rédacteur) au lieu de traiter toute la séance chacun de son côté ; fusionner chaque branche dans `main` avant la fin de la séance ; exporter aussi le décompte des 20 lignes RQ-009 par famille directement dans le script, pour que le classement soit reproductible.
