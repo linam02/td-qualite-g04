@@ -1,7 +1,9 @@
 checks for client:
   # RQ-020 : clé primaire unique et renseignée
-  - duplicate_count(client_id) = 0
-  - missing_count(client_id) = 0
+  - duplicate_count(client_id) = 0:
+      name: RQ-020 identifiant client unique
+  - missing_count(client_id) = 0:
+      name: RQ-020 identifiant client renseigne
 
   # RQ-009 : type de personne dans le domaine
   - invalid_count(type_personne) = 0:

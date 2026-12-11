@@ -26,6 +26,6 @@ Chaque membre décrit en deux lignes ce qu'il a réalisé. L'enseignant la compa
 |---|---|---|
 | LE Thi Quynh | S1 : ingestion bronze, porte B et épreuve négative, profil de crm.client, dictionnaire CIF, client actif (étiquette seance-1). S2 : tests Great Expectations et historique bronze. | US-01, 04, 07, 09, 10, 15 |
 | Amadou Macka Diallo | Mesures S1 à S5 sur le lot L-2026-10-01 (S1_g04_mesures.py, scripts S2 à S5) ; journal des décisions ; livrables S3, S4, S5, dossier go/no-go, AVANCEMENT. | US-12, 14, 19, 28, 30, 35 |
-| Lyse Priscille Ngasseu Ndifo | S1 : ingestion bronze, porte B, profil crm.client, dictionnaire CIF. S2 : échantillon des lignes en échec. Notebooks S1 à S5, check Soda silver, pages US-17, 27, 34. | US-06, 11, 17, 27, 32, 34 |
-| Lina Merazga | Création du dépôt ; S3 : US-13, US-16 ; S4 : livrable US-24, US-25 ; notebooks S2 à S5 ; pages US-23, 24, 29, 30 du livrable. | US-13, 16, 23, 24, 25, 29 |
+| Lyse Priscille Ngasseu Ndifo | S1 : ingestion bronze, porte B, profil crm.client, dictionnaire CIF. S2 : échantillon des lignes en échec. Notebooks S1 à S5, check Soda silver, pages US-17, 27, 34. Finalisation (décembre) : nettoyage du dépôt, décisions n° 3 et 7 appliquées en silver, mesures RQ-004, 006, 008 et RQ-016 sur gold, courbe plate démontrée, extension US-20, mise à jour de tous les livrables.| US-06, 11, 17, 27, 32, 34 |
+| Lina Merazga | Création du dépôt ; S2 : US-13 ; S3 : US-16 ; S4 : livrable US-24, US-25 ; notebooks S2 à S5 ; pages US-23, 24, 29, 30 du livrable. | US-13, 16, 23, 24, 25, 29 |
 | Fatine Mourid | S1 : inventaire des sources, ingestion bronze, porte B et épreuves. S2 : règles en tests GE, pièges, suites. Pages S1 à S3 et US-21, 22, 31, 32 du livrable. | US-02, 03, 18, 21, 22, 31 |

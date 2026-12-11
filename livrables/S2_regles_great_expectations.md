@@ -1,10 +1,10 @@
 # S2 · Great Expectations : des règles en tests automatisés
 
-Groupe : `04`  ·  Date : [À COMPLÉTER]  ·  Rédacteur : [À COMPLÉTER]  ·  Étiquette : `seance-2`
+Groupe : `04`  ·  Date : 21/10/2026  ·  Rédacteur : Lyse Ngasseu Ndifo  ·  Étiquette : `seance-2`
 
 Un constat = un chiffre mesuré (règle, couche) + la preuve qui le reproduit + ce que cela change. Voir `README.md`.
 
-**Preuves** : `pipelines/S2_regles_great_expectations.py` (script de référence, relançable de bout en bout), `notebooks/S2_Fatine.ipynb` (US-10), `notebooks/S2_regles_great_expectations.ipynb` (US-11, branche de Lyse), journal des décisions (`livrables/JOURNAL_DECISIONS.md`, décisions 2 à 5). Lot `L-2026-10-01`, couche BRONZE.
+**Preuves** : `notebooks/S2_regles_great_expectations.ipynb` (US-10 à US-15, relançable de bout en bout) et `pipelines/S2_regles_great_expectations.py` (la même suite en script, relancée telle quelle sur silver en S4 avec `COUCHE=SILVER`), journal des décisions (`livrables/JOURNAL_DECISIONS.md`, décisions 2 à 5). Lot `L-2026-10-01`, couche BRONZE.
 
 Contributions : section 1 et pièges : Fatine Mourid ; échantillon des lignes en échec (section 2) : Lyse Ndifo ; classement RQ-009, familles RQ-010, sévérités et décisions, sections 3 et 4 (exécution du script S2, lecture de l'âge et de la mesure de référence) : Amadou Macka Diallo (Data Steward) ; tests Great Expectations et historique de la qualité sur bronze (branche `lequy`) : Quỳnh Lê. Rôles S2 : voir `livrables/00_equipe.md`.
 
@@ -30,9 +30,9 @@ Règle testée en plus du modèle : RQ-007 (pays dans le référentiel silver.re
 Pièges rencontrés et traitement (nul, vide, blanc ; adresses étrangères ; comparaisons exactes) :
 | Règle | Piège | Chiffre avant correction | Chiffre après correction | Preuve |
 |---|---|---|---|---|
-| RQ-003 | Nul, vide et blanc : en ne comptant que les NULL, les téléphones vides ('') et blancs ('   ') passent inaperçus | 1 995 (NULL seulement) | 5 989 (1 995 NULL + 1 995 vides + 1 999 blancs) | `notebooks/S2_Fatine.ipynb`, cellules 5 et 7 |
-| RQ-005 | Adresses étrangères : en testant toutes les adresses, les codes postaux étrangers comptent comme des erreurs | 2 317 (toutes les adresses) | 1 456 (adresses en France seulement) : 861 fausses erreurs écartées | `notebooks/S2_Fatine.ipynb`, cellule 5 |
-| RQ-009 | Comparaison exacte : une comparaison insensible à la casse et aux accents accepte à tort « Souscripteur » ou « assuré » | 80 (comparaison souple) | 200 (comparaison exacte) : 120 valeurs mal écrites détectées | `notebooks/S2_Fatine.ipynb`, cellules 5 et 7 |
+| RQ-003 | Nul, vide et blanc : en ne comptant que les NULL, les téléphones vides ('') et blancs ('   ') passent inaperçus | 1 995 (NULL seulement) | 5 989 (1 995 NULL + 1 995 vides + 1 999 blancs) | `notebooks/S2_regles_great_expectations.ipynb`, cellule US-10 |
+| RQ-005 | Adresses étrangères : en testant toutes les adresses, les codes postaux étrangers comptent comme des erreurs | 2 317 (toutes les adresses) | 1 456 (adresses en France seulement) : 861 fausses erreurs écartées | `notebooks/S2_regles_great_expectations.ipynb`, cellule US-10 |
+| RQ-009 | Comparaison exacte : une comparaison insensible à la casse et aux accents accepte à tort « Souscripteur » ou « assuré » | 80 (comparaison souple) | 200 (comparaison exacte) : 120 valeurs mal écrites détectées | `notebooks/S2_regles_great_expectations.ipynb`, cellules US-10 et US-11 |
 
 Suites de validation (chemins) : `reports/ge/gx/expectations/`, une suite par table :
 - `assurconnect_bronze_crm_client_suite.json` (RQ-003, RQ-005, RQ-007, RQ-009, RQ-020)
@@ -44,9 +44,9 @@ Checkpoints : `reports/ge/gx/checkpoints/` (un par table, `dq_bronze_<table>.yml
 
 ## 2. Lignes en échec (US-11)
 
-Export complet : `reports/echecs/lignes_en_echec_RQ-xxx.csv`(branche lyse_td_qualite_g04), un fichier par règle (identifiant, valeur, motif), régénéré par le notebook. 
+Export complet : `reports/echecs/lignes_en_echec_RQ-xxx.csv`, un fichier par règle (identifiant, valeur, motif), régénéré à chaque exécution de la cellule US-11. Ces fichiers ne sont pas versionnés : le dépôt interdit les CSV hors de `livrables/` (`.gitignore`).
 
-Échantillon commenté de 20 lignes : `notebooks/S2_regles_great_expectations.ipynb` (branche lyse_td_qualite_g04), cellule US-11 (4 lignes par règle).
+Échantillon commenté de 20 lignes : `notebooks/S2_regles_great_expectations.ipynb`, cellule US-11 (tableau de 20 lignes, 4 par règle).
 
 | Règle | Famille d'erreur observée | Nombre de lignes de l'échantillon | Cause probable | Action proposée (à qui ?) |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ Trois familles sont corrigeables en silver (RQ-003, 005, 009) ; deux demandent u
 
 | Date de référence | Définition de l'âge | Lignes en échec | Preuve |
 |---|---|---|---|
-| Date de début du contrat | années révolues entre la naissance du souscripteur et `date_debut` (même calcul que `TIMESTAMPDIFF(YEAR, …)`), échec si < 18 | 301 | `pipelines/S2_regles_great_expectations.py`, cellule US-13, colonne `age_debut` |
+| Date de début du contrat | années révolues entre la naissance du souscripteur et `date_debut` (même calcul que `TIMESTAMPDIFF(YEAR, ...)`), échec si < 18 | 301 | `notebooks/S2_regles_great_expectations.ipynb`, cellule US-13, colonne `age_debut` |
 | Date du jour | années révolues à la date de référence du lot (01/10/2026, utilisée à la place de la date du jour pour un résultat stable), échec si < 18 | 157 | même cellule, colonne `age_reference` |
 
 Un cas où « à la date du jour » donne un autre résultat, et pourquoi : le contrat CT0000387, souscrit le 01/09/2014 par A-22244, né le 28/09/1996, avait 17 ans à la signature : il est en échec à la date de début, mais a 30 ans au 01/10/2026 et passerait le test « à la date du jour ». Au total, 144 contrats changent de verdict : tous sont des contrats signés par un mineur qui est devenu majeur depuis. Mesurer l'âge à la date du jour masquerait donc 144 des 301 souscriptions invalides (48 %).
@@ -87,10 +87,10 @@ Phrase de synthèse : Voici la qualité de ce qui nous est livré : sur bronze (
 
 ## 5. Critères de fin
 
-- [x] Chaque expectation porte l'identifiant de sa règle. (`meta={"rule_id": …}` sur chaque expectation, section 1)
+- [x] Chaque expectation porte l'identifiant de sa règle. (`meta={"rule_id": ...}` sur chaque expectation, section 1)
 - [x] La même suite se relance sur une autre base ou table sans modification de code. (démontré en S4, US-23 : `pipelines/S2_regles_great_expectations.py` relancé tel quel avec `COUCHE=SILVER`, code retour 0 ; voir `livrables/S4_silver_gold.md`, section 2)
 - [x] La mesure de référence est dans `dq.dq_history` avec le lot, la couche, les lignes testées et les échecs. (section 4)
-- [x] Les règles sont exécutables d'un seul geste (script ou notebook relançable de bout en bout). (`pipelines/S2_regles_great_expectations.py` ; la relance remplace les mesures du lot, sans doublon)
+- [x] Les règles sont exécutables d'un seul geste (script ou notebook relançable de bout en bout). (`notebooks/S2_regles_great_expectations.ipynb` et `pipelines/S2_regles_great_expectations.py` ; une relance donne les mêmes taux, démontré en S5 : 31 mesures de bronze relancées, 0 taux modifié)
 
 ## 6. Difficultés, écarts avec l'attendu, reprise
 

@@ -10,4 +10,4 @@ checks for crm_client:
 
 checks for crm_sinistre:
   - values in (contrat_id) must exist in crm_contrat (contrat_id):
-      name: Relation sinistre vers contrat
+      name: RQ-017 prerequis, sinistre rattache a un contrat existant

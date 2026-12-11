@@ -4,7 +4,7 @@ Groupe : g04  ·  Date : 13/11/2026  ·  Rédacteur : Lina Merazga  ·  Étiquet
 
 Un constat = un chiffre mesuré (règle, couche) + la preuve qui le reproduit + ce que cela change. Voir `README.md`.
 
-**Preuve commune** : `pipelines/S3_integrite_soda.py` (relançable de bout en bout : `docker exec -it dq_jupyter python pipelines/S3_integrite_soda.py`), lot `L-2026-10-01`, couche BRONZE. Rôles en S3 : Data Owner = Amadou Macka Diallo ; Data Steward = LE Thi Quynh ; Ingénieurs qualité = Fatine Mourid et Lyse Ndifo ; Rédacteur = Lina Merazga.
+**Preuve commune** : `notebooks/S3_integrite_soda.ipynb` (relançable de bout en bout), lot `L-2026-10-01`, couche BRONZE. Rôles en S3 : Data Owner = Amadou Macka Diallo ; Data Steward = LE Thi Quynh ; Ingénieurs qualité = Fatine Mourid et Lyse Ndifo ; Rédacteur = Lina Merazga.
 
 ## 1. Checks et configuration (US-12)
 
@@ -28,10 +28,12 @@ Fichiers (chemins) : configuration `soda/configuration.yml` (une source de donn�
 | RQ-014 taux d'adresses de sinistre absentes de la BAN | sinistre_checks.yml | BRONZE | FAILED (warn > 3 %, fail > 10 %) | 12,1 % | 2 |
 | RQ-017 sinistre hors période de garantie | sinistre_checks.yml | BRONZE | FAILED | 1 200 | 2 |
 | RQ-020 identifiant de sinistre unique | sinistre_checks.yml | BRONZE | PASSED | 0 | 2 |
+| RQ-014 adresse de sinistre renseignée | sinistre_checks.yml | BRONZE | PASSED | 0 | 2 |
+| RQ-020 identifiant de contrat unique et renseigné | contrat_checks.yml | BRONZE | PASSED | 0 | 2 |
 | RQ-016 souscripteur sans contrat | integrite_checks.yml | BRONZE | WARN | 955 | 1 |
-| Relation sinistre → contrat | integrite_checks.yml | BRONZE | PASSED | 0 | 1 |
+| RQ-017 (prérequis) sinistre rattaché à un contrat existant | integrite_checks.yml | BRONZE | PASSED | 0 | 1 |
 
-Code retour de la porte (le plus élevé des quatre fichiers) : **2 (échec)**. Règles bloquantes en échec : RQ-001, 007, 009, 010, 011, 012, 013, 015, 017.
+Code retour de la porte (le plus élevé des quatre fichiers) : **2 (échec)**. Règles bloquantes en échec : RQ-001, 007, 009, 010, 011, 012, 013, 014, 015, 017, 018 (11 règles). Depuis que chaque contrôle porte l'identifiant de sa règle, RQ-014 (taux d'adresses non reconnues) et RQ-018 (écart de définition du client actif) sont comptées avec les autres ; avant, leur contrôle échouait sans être rattaché à une règle.
 
 Un avertissement et un échec : à quelle condition le code retour du scan devient-il non nul ? Un fichier renvoie 0 si tous ses contrôles passent, 1 si au moins un contrôle est en avertissement (`warn`) et aucun en échec, 2 dès qu'un contrôle est en échec (`fail`), 3 en cas d'erreur d'exécution. Exemple mesuré : `integrite_checks.yml` ne contient qu'un avertissement (RQ-016, 955) et renvoie 1 ; `client_checks.yml` contient des échecs et renvoie 2. Dans un pipeline, l'étape se termine par `sys.exit(code_porte)` : tout code non nul arrête la suite. Un avertissement déclaré par `warn` suffit donc à rendre le code non nul : la sévérité d'une règle doit se traduire par `warn` (avertissement) ou `fail` (bloquante) dans le fichier de checks.
 
@@ -79,7 +81,7 @@ Règle de correction du statut proposée au Data Owner (texte, rôle, date) : «
 
 ## 5. Définition unique du client actif (US-14)
 
-Requête (chemin) : vue `dq.v_client_actif_bronze`, créée par `pipelines/S3_integrite_soda.py` (cellule US-14) :
+Requête (chemin) : vue `dq.v_client_actif_bronze`, créée par `notebooks/S3_integrite_soda.ipynb` (cellule US-14) :
 `SELECT DISTINCT souscripteur_id AS client_id FROM bronze.crm_contrat WHERE date_debut <= '2026-10-01' AND date_fin >= '2026-10-01' AND date_derniere_cotisation >= '2026-07-01' AND souscripteur_id IS NOT NULL` (fiche CD-001, règle RQ-018). Elle sera republiée en gold (`gold.v_client_actif`, US-27). Adoption de cette définition unique par les trois directions : décision du Data Owner (n° 8 du journal).
 
 | Direction | Chiffre obtenu avec la requête unique |
@@ -90,12 +92,12 @@ Requête (chemin) : vue `dq.v_client_actif_bronze`, créée par `pipelines/S3_in
 
 En S1, chaque direction calculait son propre chiffre : 50 508 (Commerciale), 44 116 (Sinistres), 38 049 (Risques = CD-001). En interrogeant la même vue, elles obtiennent toutes 38 049.
 
-Contrôle RQ-018 (écart entre définitions) : le contrôle `ecart_client_actif` de `soda/checks/contrat_checks.yml` mesure l'écart entre la définition Commerciale (au moins un contrat) et CD-001 : 11 878 clients, au-dessus du seuil d'échec (5 000) : FAILED. Il ne correspond pas exactement à l'écart de S1 (50 508 − 38 049 = 12 459) : la requête Soda joint `crm.client` et écarte donc les souscripteurs absents de la table client (RQ-012), ce que ne faisait pas le comptage de S1 ; l'écart de 581 est à vérifier par une requête dédiée. Tant que les directions gardent leurs propres requêtes, l'écart reste au-dessus du seuil : la porte ne s'ouvrira que lorsque la vue unique sera la seule source (US-27).
+Contrôle RQ-018 (écart entre définitions) : le contrôle `ecart_client_actif` de `soda/checks/contrat_checks.yml` mesure l'écart entre la définition Commerciale (au moins un contrat) et CD-001 : 11 878 clients, au-dessus du seuil d'échec (5 000) : FAILED. Il ne correspond pas exactement à l'écart de S1 (50 508 - 38 049 = 12 459) : la requête Soda joint `crm.client` et écarte donc les souscripteurs absents de la table client (RQ-012), ce que ne faisait pas le comptage de S1. Vérifié par une requête dédiée : 581 souscripteurs absents de `crm.client` ont au moins un contrat sans remplir la condition CD-001, exactement l'écart de 581 (12 459 - 11 878). Tant que les directions gardent leurs propres requêtes, l'écart reste au-dessus du seuil : la porte ne s'ouvrira que lorsque la vue unique sera la seule source (US-27).
 
 ## 6. Critères de fin
 
 - [x] Un scan renvoie un code retour non nul quand une règle bloquante échoue. (code 2 sur `client_checks`, `contrat_checks` et `sinistre_checks`, section 1)
-- [ ] Chaque contrôle porte l'identifiant de sa règle et la couche mesurée. (partiel : la couche est donnée par la source de données du scan, mais cinq contrôles n'ont pas d'identifiant RQ dans leur nom : `duplicate_count` et `missing_count` des clés (RQ-020), `ecart_client_actif` (RQ-018), `taux_erreur_adresse` (RQ-014) et la relation sinistre → contrat ; à corriger en ajoutant un `name:` avec l'identifiant)
+- [x] Chaque contrôle porte l'identifiant de sa règle et la couche mesurée. (chaque contrôle a un `name:` qui commence par son identifiant RQ, y compris les clés (RQ-020), `ecart_client_actif` (RQ-018), `taux_erreur_adresse` (RQ-014) et la relation sinistre vers contrat, prérequis de RQ-017 ; la couche est la source de données du scan ; colonne `rule_id` de la cellule US-12, sans aucune valeur vide)
 - [x] Les trois directions obtiennent le même chiffre avec la requête unique. (38 049, section 5)
 - [x] La valeur sentinelle est expliquée et traitée. (section 3)
 
@@ -105,11 +107,11 @@ Difficultés rencontrées et temps perdu : compréhension de ce qui est attendu 
 
 Point de reprise utilisé (oui / non, lequel) : non.
 
-Ce que nous ferions autrement : donner à chaque contrôle Soda un `name:` portant l'identifiant de sa règle (RQ-020, RQ-018, RQ-014), pour cocher le deuxième critère de fin ; aligner le contrôle RQ-016 sur le seuil de 98 % de `dq.regle` au lieu de `warn: when > 0` ; mesurer l'écart RQ-018 de 581 clients par une requête dédiée ; vérifier `git status` avant chaque commit.
+Ce que nous ferions autrement : nommer chaque contrôle Soda avec l'identifiant de sa règle dès sa création (fait lors de la finalisation, en décembre) ; aligner le contrôle RQ-016 sur le seuil de 98 % de `dq.regle` au lieu de `warn: when > 0` ; vérifier `git status` avant chaque commit.
 
 ## Annexe · Dépendance code postal / commune (US-20, Should)
 
-Mesuré sur les 95 437 adresses `pays = 'FR'` de bronze.crm_client et `silver.ref_postal` (cellule US-20) :
+Mesuré sur les 95 437 adresses `pays = 'FR'` de bronze.crm_client et `silver.ref_postal` (`notebooks/S3_integrite_soda.ipynb`, cellule US-20). La règle recalée correspond à RQ-006, mesurée ensuite sur silver en S4 (99,49 %, avertissement conforme à son seuil de 98 %) :
 - Règle brute « une commune a un seul code postal » : elle échoue massivement (Lyon 37 codes postaux distincts, Paris 38, Beaumont 14), mais le référentiel montre que certaines communes en ont réellement plusieurs (Lyon 9, Paris 9, Marseille 3, Beaumont 2) : faux positifs.
 - Règle recalée (zéro initial restauré, couple code postal + commune cherché dans le référentiel) : 94 755 couples valides, 682 absents (0,71 %).
 - Cas Beaumont : deux communes homonymes, toutes deux valides (74160 : 566 lignes ; 07110 : 534 lignes, plus 37 lignes `7110` validées après restauration du zéro) ; 11 autres codes à une seule ligne chacun sont de vraies erreurs.
